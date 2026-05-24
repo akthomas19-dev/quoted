@@ -1,13 +1,14 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
-import { requestPermissions } from '../lib/notifications';
+import { requestPermissions, replenishRandomIfNeeded } from '../lib/notifications';
 
 export default function RootLayout() {
   const router = useRouter();
 
   useEffect(() => {
     requestPermissions();
+    replenishRandomIfNeeded();
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const { text, author } = response.notification.request.content.data as {
