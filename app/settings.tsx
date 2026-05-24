@@ -12,27 +12,33 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import {
   requestPermissions,
   getSavedNotificationTime,
+  getSavedMode,
   scheduleDaily,
-  cancelDailyNotification,
+  scheduleRandom,
+  cancelAllNotifications,
   sendTestNotification,
+  type NotificationMode,
 } from '../lib/notifications';
 
 export default function SettingsScreen() {
   const [enabled, setEnabled] = useState(false);
+  const [mode, setMode] = useState<NotificationMode>('fixed');
   const [time, setTime] = useState<Date>(() => {
     const d = new Date();
     d.setHours(8, 0, 0, 0);
     return d;
   });
   const [showPicker, setShowPicker] = useState(false);
+  const [editingTime, setEditingTime] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
 
   useEffect(() => {
-    getSavedNotificationTime().then((saved) => {
-      if (saved) {
+    Promise.all([getSavedNotificationTime(), getSavedMode()]).then(([savedTime, savedMode]) => {
+      if (savedMode) {
         setEnabled(true);
-        setTime(saved);
+        setMode(savedMode);
+        if (savedTime) setTime(savedTime);
       }
     });
   }, []);
@@ -41,17 +47,13 @@ export default function SettingsScreen() {
     if (value) {
       const granted = await requestPermissions();
       if (!granted) {
-        Alert.alert(
-          'Permission required',
-          'Please enable notifications for this app in your device settings.'
-        );
+        Alert.alert('Permission required', 'Please enable notifications in your device settings.');
         return;
       }
+    } else {
+      await cancelAllNotifications();
     }
     setEnabled(value);
-    if (!value) {
-      await cancelDailyNotification();
-    }
   };
 
   const onTimeChange = (_: DateTimePickerEvent, selected?: Date) => {
@@ -67,9 +69,16 @@ export default function SettingsScreen() {
       setSaving(false);
       return;
     }
-    await scheduleDaily(time.getHours(), time.getMinutes());
+
+    if (mode === 'random') {
+      await scheduleRandom();
+      Alert.alert('Saved', "You'll receive a quote at a random time each day.");
+    } else {
+      await scheduleDaily(time.getHours(), time.getMinutes());
+      setEditingTime(false);
+      Alert.alert('Saved', `Daily quote scheduled for ${formatTime(time)}.`);
+    }
     setSaving(false);
-    Alert.alert('Saved', `Daily quote scheduled for ${formatTime(time)}.`);
   };
 
   const test = async () => {
@@ -82,7 +91,7 @@ export default function SettingsScreen() {
     }
     await sendTestNotification();
     setTesting(false);
-    Alert.alert('Sent!', 'Lock your phone — notification arrives in 10 seconds.');
+    Alert.alert('Sent!', 'Lock your phone — notification arrives in 3 seconds.');
   };
 
   const formatTime = (d: Date) =>
@@ -91,11 +100,11 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <TouchableOpacity
-        style={[styles.testBtn, testing && styles.saveBtnDisabled]}
+        style={[styles.testBtn, testing && styles.btnDisabled]}
         onPress={test}
         disabled={testing}
       >
-        <Text style={styles.saveBtnText}>{testing ? 'Sending...' : 'Send test notification'}</Text>
+        <Text style={styles.testBtnText}>{testing ? 'Sending...' : 'Send test notification'}</Text>
       </TouchableOpacity>
 
       <View style={styles.row}>
@@ -108,40 +117,88 @@ export default function SettingsScreen() {
 
       {enabled && (
         <>
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Notification time</Text>
-            {Platform.OS === 'ios' ? (
-              <DateTimePicker
-                value={time}
-                mode="time"
-                display="spinner"
-                onChange={onTimeChange}
-                style={styles.iosPicker}
-              />
-            ) : (
-              <>
-                <TouchableOpacity style={styles.timeBtn} onPress={() => setShowPicker(true)}>
-                  <Text style={styles.timeBtnText}>{formatTime(time)}</Text>
-                </TouchableOpacity>
-                {showPicker && (
-                  <DateTimePicker
-                    value={time}
-                    mode="time"
-                    display="default"
-                    onChange={onTimeChange}
-                  />
-                )}
-              </>
-            )}
-          </View>
+          <Text style={styles.sectionLabel}>Schedule</Text>
 
           <TouchableOpacity
-            style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-            onPress={save}
-            disabled={saving}
+            style={[styles.modeOption, mode === 'random' && styles.modeOptionSelected]}
+            onPress={async () => {
+              setMode('random');
+              setEditingTime(false);
+              const granted = await requestPermissions();
+              if (granted) await scheduleRandom();
+            }}
           >
-            <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Save'}</Text>
+            <View style={styles.modeRadio}>
+              {mode === 'random' && <View style={styles.modeRadioDot} />}
+            </View>
+            <View style={styles.modeText}>
+              <Text style={styles.modeTitle}>Random time</Text>
+              <Text style={styles.modeSubtitle}>Delivered at a random time throughout the day</Text>
+            </View>
           </TouchableOpacity>
+
+          <View style={[styles.modeOption, mode === 'fixed' && styles.modeOptionSelected, styles.modeOptionColumn]}>
+            <TouchableOpacity
+              style={styles.modeRow}
+              onPress={() => setMode('fixed')}
+            >
+              <View style={styles.modeRadio}>
+                {mode === 'fixed' && <View style={styles.modeRadioDot} />}
+              </View>
+              <View style={styles.modeText}>
+                <Text style={styles.modeTitle}>Fixed time</Text>
+                <Text style={styles.modeSubtitle}>Delivered every day at a time you choose</Text>
+              </View>
+            </TouchableOpacity>
+
+            {mode === 'fixed' && (
+              <View style={styles.pickerSection}>
+                <TouchableOpacity
+                  style={styles.timeDisplay}
+                  onPress={() => setEditingTime((v) => !v)}
+                >
+                  <Text style={styles.timeDisplayValue}>{formatTime(time)}</Text>
+                  <Text style={styles.timeDisplayEdit}>Edit</Text>
+                </TouchableOpacity>
+
+                {editingTime && (
+                  Platform.OS === 'ios' ? (
+                    <DateTimePicker
+                      value={time}
+                      mode="time"
+                      display="spinner"
+                      onChange={onTimeChange}
+                      style={styles.iosPicker}
+                    />
+                  ) : (
+                    <>
+                      <TouchableOpacity style={styles.timeBtn} onPress={() => setShowPicker(true)}>
+                        <Text style={styles.timeBtnText}>{formatTime(time)}</Text>
+                      </TouchableOpacity>
+                      {showPicker && (
+                        <DateTimePicker
+                          value={time}
+                          mode="time"
+                          display="default"
+                          onChange={onTimeChange}
+                        />
+                      )}
+                    </>
+                  )
+                )}
+
+                {editingTime && (
+                  <TouchableOpacity
+                    style={[styles.saveBtn, saving && styles.btnDisabled]}
+                    onPress={save}
+                    disabled={saving}
+                  >
+                    <Text style={styles.saveBtnText}>{saving ? 'Saving...' : 'Save'}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
         </>
       )}
     </View>
@@ -150,6 +207,15 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', padding: 24 },
+  testBtn: {
+    backgroundColor: '#333',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  testBtnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  btnDisabled: { backgroundColor: '#888' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -157,11 +223,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
+    marginBottom: 24,
   },
   rowText: { flex: 1, marginRight: 16 },
   rowTitle: { fontSize: 16, fontWeight: '500', color: '#000' },
   rowSubtitle: { fontSize: 13, color: '#888', marginTop: 2 },
-  section: { marginTop: 24 },
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
@@ -170,6 +236,52 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 12,
   },
+  modeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 10,
+    gap: 14,
+  },
+  modeOptionSelected: { borderColor: '#000', backgroundColor: '#fafafa' },
+  modeRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modeRadioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#000',
+  },
+  modeOptionColumn: { flexDirection: 'column', alignItems: 'stretch' },
+  modeRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  modeText: { flex: 1 },
+  modeTitle: { fontSize: 15, fontWeight: '500', color: '#000' },
+  modeSubtitle: { fontSize: 13, color: '#888', marginTop: 2 },
+  pickerSection: { marginTop: 8 },
+  timeDisplay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: '#fafafa',
+    marginBottom: 8,
+  },
+  timeDisplayValue: { fontSize: 20, fontWeight: '300', color: '#000' },
+  timeDisplayEdit: { fontSize: 14, color: '#888' },
   iosPicker: { height: 160 },
   timeBtn: {
     borderWidth: 1,
@@ -180,20 +292,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fafafa',
   },
   timeBtnText: { fontSize: 24, fontWeight: '300', color: '#000' },
-  testBtn: {
-    backgroundColor: '#333',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 24,
-  },
   saveBtn: {
     backgroundColor: '#000',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
-    marginTop: 32,
+    marginTop: 16,
   },
-  saveBtnDisabled: { backgroundColor: '#888' },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

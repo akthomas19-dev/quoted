@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
+  ScrollView,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import { supabase } from '../lib/supabase';
 
 export default function AddQuoteScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { id, initialText, initialAuthor } = useLocalSearchParams<{
     id: string;
     initialText: string;
@@ -24,6 +24,37 @@ export default function AddQuoteScreen() {
   const [text, setText] = useState(initialText ?? '');
   const [author, setAuthor] = useState(initialAuthor ?? '');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerLeft: () => (
+        <TouchableOpacity onPress={() => router.back()} style={styles.cancelBtn}>
+          <Text style={styles.cancelBtnText}>Cancel</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
+
+  const deleteQuote = () => {
+    Alert.alert('Delete Quote', 'Are you sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setDeleting(true);
+          const { error } = await supabase.from('quotes').delete().eq('id', id);
+          if (error) {
+            Alert.alert('Error', 'Failed to delete quote.');
+            setDeleting(false);
+          } else {
+            router.back();
+          }
+        },
+      },
+    ]);
+  };
 
   const save = async () => {
     if (!text.trim()) {
@@ -51,11 +82,12 @@ export default function AddQuoteScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={styles.inner}>
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.inner}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <Text style={styles.label}>Quote</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
@@ -87,14 +119,26 @@ export default function AddQuoteScreen() {
             {saving ? 'Saving...' : isEditing ? 'Update Quote' : 'Save Quote'}
           </Text>
         </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+
+        {isEditing && (
+          <TouchableOpacity
+            style={[styles.deleteBtn, deleting && styles.saveBtnDisabled]}
+            onPress={deleteQuote}
+            disabled={deleting}
+          >
+            <Text style={styles.deleteBtnText}>{deleting ? 'Deleting...' : 'Delete Quote'}</Text>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  inner: { flex: 1, padding: 24, gap: 8 },
+  inner: { padding: 24, gap: 8, paddingBottom: 80 },
+  cancelBtn: { paddingHorizontal: 4 },
+  cancelBtnText: { fontSize: 16, color: '#000' },
   label: { fontSize: 13, fontWeight: '600', color: '#888', textTransform: 'uppercase', letterSpacing: 0.5 },
   input: {
     borderWidth: 1,
@@ -116,4 +160,13 @@ const styles = StyleSheet.create({
   },
   saveBtnDisabled: { backgroundColor: '#888' },
   saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  deleteBtn: {
+    borderWidth: 1,
+    borderColor: '#ff3b30',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  deleteBtnText: { color: '#ff3b30', fontSize: 16, fontWeight: '600' },
 });
