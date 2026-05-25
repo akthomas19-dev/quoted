@@ -18,5 +18,6 @@ export type Quote = {
   id: string;
   text: string;
   author: string | null;
+  description: string | null;
   created_at: string;
 };

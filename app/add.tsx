@@ -14,15 +14,17 @@ import { supabase } from '../lib/supabase';
 export default function AddQuoteScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const { id, initialText, initialAuthor } = useLocalSearchParams<{
+  const { id, initialText, initialAuthor, initialDescription } = useLocalSearchParams<{
     id: string;
     initialText: string;
     initialAuthor: string;
+    initialDescription: string;
   }>();
 
   const isEditing = !!id;
   const [text, setText] = useState(initialText ?? '');
   const [author, setAuthor] = useState(initialAuthor ?? '');
+  const [description, setDescription] = useState(initialDescription ?? '');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -67,11 +69,11 @@ export default function AddQuoteScreen() {
     const { error } = isEditing
       ? await supabase
           .from('quotes')
-          .update({ text: text.trim(), author: author.trim() || null })
+          .update({ text: text.trim(), author: author.trim() || null, description: description.trim() || null })
           .eq('id', id)
       : await supabase
           .from('quotes')
-          .insert({ text: text.trim(), author: author.trim() || null });
+          .insert({ text: text.trim(), author: author.trim() || null, description: description.trim() || null });
 
     if (error) {
       Alert.alert('Error', 'Failed to save quote.');
@@ -97,6 +99,16 @@ export default function AddQuoteScreen() {
           onChangeText={setText}
           multiline
           autoFocus
+        />
+
+        <Text style={styles.label}>Description (optional)</Text>
+        <TextInput
+          style={[styles.input, styles.textArea]}
+          placeholder="What does this quote mean to you? How can you apply it?"
+          placeholderTextColor="#aaa"
+          value={description}
+          onChangeText={setDescription}
+          multiline
         />
 
         <Text style={styles.label}>Author (optional)</Text>

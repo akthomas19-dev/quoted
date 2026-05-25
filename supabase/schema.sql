@@ -2,6 +2,7 @@ create table if not exists quotes (
   id uuid primary key default gen_random_uuid(),
   text text not null,
   author text,
+  description text,
   created_at timestamptz not null default now()
 );
 
