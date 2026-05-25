@@ -11,14 +11,15 @@ export default function RootLayout() {
     replenishRandomIfNeeded();
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const { text, author } = response.notification.request.content.data as {
+      const { text, author, description } = response.notification.request.content.data as {
         text: string | null;
         author: string | null;
+        description: string | null;
       };
       if (text) {
         router.push({
           pathname: '/quote',
-          params: { text, author: author ?? '' },
+          params: { text, author: author ?? '', description: description ?? '' },
         });
       }
     });

@@ -1,8 +1,8 @@
-import { View, Text, TouchableOpacity, StyleSheet, StatusBar, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, StatusBar, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 export default function QuoteScreen() {
-  const { text, author } = useLocalSearchParams<{ text: string; author: string }>();
+  const { text, author, description } = useLocalSearchParams<{ text: string; author: string; description: string }>();
   const router = useRouter();
 
   return (
@@ -11,10 +11,18 @@ export default function QuoteScreen() {
 
       <Text style={styles.openQuote}>"</Text>
 
-      <View style={styles.content}>
-        <Text style={styles.quoteText}>{'"'}{text}{'"'}</Text>
-        {author ? <Text style={styles.author}>— {author}</Text> : null}
-      </View>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
+          <Text style={styles.quoteText}>{'"'}{text}{'"'}</Text>
+          {author ? <Text style={styles.author}>— {author}</Text> : null}
+          {description ? (
+            <View style={styles.divider} />
+          ) : null}
+          {description ? (
+            <Text style={styles.description}>{description}</Text>
+          ) : null}
+        </View>
+      </ScrollView>
 
       <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
         <Text style={styles.closeBtnText}>Close</Text>
@@ -40,9 +48,29 @@ const styles = StyleSheet.create({
     color: '#ffffff08',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 80,
+    paddingBottom: 120,
+  },
   content: {
     alignItems: 'center',
     gap: 24,
+  },
+  divider: {
+    width: 40,
+    height: 1,
+    backgroundColor: '#ffffff18',
+  },
+  description: {
+    fontSize: 15,
+    lineHeight: 26,
+    color: '#7a7060',
+    textAlign: 'center',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontStyle: 'italic',
+    paddingHorizontal: 8,
   },
   quoteText: {
     fontSize: 26,

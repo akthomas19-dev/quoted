@@ -51,7 +51,7 @@ export default function QuotesScreen() {
   const onLongPress = (item: Quote) => {
     router.push({
       pathname: '/add',
-      params: { id: item.id, initialText: item.text, initialAuthor: item.author ?? '' },
+      params: { id: item.id, initialText: item.text, initialAuthor: item.author ?? '', initialDescription: item.description ?? '' },
     });
   };
 
@@ -110,7 +110,7 @@ export default function QuotesScreen() {
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.card}
-            onPress={() => router.push({ pathname: '/quote', params: { text: item.text, author: item.author ?? '' } })}
+            onPress={() => router.push({ pathname: '/quote', params: { text: item.text, author: item.author ?? '', description: item.description ?? '' } })}
             onLongPress={() => onLongPress(item)}
             activeOpacity={0.7}
           >

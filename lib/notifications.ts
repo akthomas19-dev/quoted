@@ -55,7 +55,7 @@ function buildContent(quote: Quote | null) {
   return {
     title: 'Your daily quote',
     body,
-    data: { text: quote?.text ?? null, author: quote?.author ?? null },
+    data: { text: quote?.text ?? null, author: quote?.author ?? null, description: quote?.description ?? null },
   };
 }
 
